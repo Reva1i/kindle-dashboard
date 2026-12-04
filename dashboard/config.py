@@ -8,6 +8,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 DEFAULT_PATH = Path(__file__).resolve().parent.parent / "config.json"
+SCENES = ("sky", "pond")  # Taichung's sky, or a koi pond seen from above
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,7 @@ class Config:
     place: Place
     crypto: tuple[Asset, ...]
     stocks: tuple[Asset, ...]
+    scene: str = "sky"
 
 
 def _assets(rows: list[dict], key_field: str) -> tuple[Asset, ...]:
@@ -39,6 +41,12 @@ def _assets(rows: list[dict], key_field: str) -> tuple[Asset, ...]:
             raise ValueError(f"config: every entry needs '{key_field}' and 'label': {row}")
         assets.append(Asset(str(row[key_field]), str(row["label"]), str(row.get("note", ""))))
     return tuple(assets)
+
+
+def _scene(name: object) -> str:
+    if name not in SCENES:
+        raise ValueError(f"config: scene must be one of {SCENES}, not {name!r}")
+    return str(name)
 
 
 def load_config(path: Path = DEFAULT_PATH) -> Config:
@@ -51,6 +59,7 @@ def load_config(path: Path = DEFAULT_PATH) -> Config:
             place=place,
             crypto=_assets(raw.get("crypto", []), "id"),
             stocks=_assets(raw.get("stocks", []), "symbol"),
+            scene=_scene(raw.get("scene", "sky")),
         )
     except (KeyError, TypeError) as exc:
         raise ValueError(f"config: missing or malformed field {exc}") from exc

@@ -1,4 +1,4 @@
-"""Compose the 758×1024 lockscreen: Taichung's sky right now, a pixel caption, the next hours."""
+"""Compose the 758×1024 lockscreen: a scene (Taichung's sky, or a koi pond), a pixel caption, the next hours."""
 
 from __future__ import annotations
 
@@ -10,7 +10,8 @@ from PIL import Image
 from dashboard.draw import BLACK, LIGHT, WHITE, format_pct, format_price, quantize
 from dashboard.markets import Quote
 from dashboard.pixelfont import draw_text, text_width
-from dashboard.scene import COLS, GROUND, ROWS, Sky, paint_scene, sky_state
+from dashboard.pond import paint_pond
+from dashboard.scene import COLS, GROUND, ROWS, paint_scene, sky_state
 from dashboard.sprites import ICON_W, paint_icon
 from dashboard.stars import ART_PIXEL, frame_index
 from dashboard.weather import Weather, condition
@@ -57,8 +58,11 @@ def _caption_box(snap: Snapshot) -> tuple[int, int, int, int]:
     return MARGIN - 4, DATE_Y - 6, MARGIN + right + 6, LINE_Y0 + len(lines) * LINE_GAP + 2
 
 
-def _caption(art: Image.Image, snap: Snapshot, sky: Sky) -> None:
-    ink, halo = (BLACK, WHITE) if not sky.dark else (WHITE, BLACK)
+PAINTERS = {"sky": paint_scene, "pond": paint_pond}
+
+
+def _caption(art: Image.Image, snap: Snapshot, dark: bool) -> None:
+    ink, halo = (WHITE, BLACK) if dark else (BLACK, WHITE)
     t = snap.generated_at
     draw_text(art, (MARGIN, DATE_Y), f"{t.month}月{t.day}日", ink, halo, scale=DATE_SCALE)
     for i, line in enumerate(_caption_lines(snap)):
@@ -78,12 +82,12 @@ def _forecast(art: Image.Image, w: Weather | None) -> None:
         draw_text(art, (left + ICON_W + ICON_GAP, SLOT_ICON_Y), temp, WHITE, None)
 
 
-def render(snap: Snapshot, frame: int | None = None) -> Image.Image:
+def render(snap: Snapshot, frame: float | None = None, scene: str = "sky") -> Image.Image:
     """frame overrides the animation frame (previews); by default it follows the clock."""
     t = snap.generated_at
     sky = sky_state(snap.weather, t)
-    art = paint_scene(sky, frame_index(t) if frame is None else frame, avoid=_caption_box(snap))
-    _caption(art, snap, sky)
+    art = PAINTERS[scene](sky, frame_index(t) if frame is None else frame, avoid=_caption_box(snap))
+    _caption(art, snap, dark=sky.dark or scene == "pond")  # the pond's water is always dark
     _forecast(art, snap.weather)
     full = art.resize((COLS * ART_PIXEL, ROWS * ART_PIXEL), Image.Resampling.NEAREST)
     return quantize(full.crop((0, 0, WIDTH, HEIGHT)))

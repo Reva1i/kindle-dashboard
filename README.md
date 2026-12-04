@@ -3,14 +3,16 @@
 A 758×1024, 16-level grayscale pixel-art lockscreen for a jailbroken Kindle Paperwhite 2:
 Taichung's sky right now (time of day, sun/moon position and moon phase, clouds, rain, fog from
 Open-Meteo), a pixel skyline, the date in a pixel font, the next hours, and one line for 0050.
+Or, with `"scene": "pond"` in `config.json`, a koi pond seen from above: lotus leaves and a lotus,
+four koi that swim a day-long loop, glints and ripples (rain ripples when it rains), darker at night.
 
 GitHub Actions renders it every 15 minutes and publishes `dashboard.png` on GitHub Pages;
 the Kindle pulls it with [kndl-online-screensaver](https://github.com/zpetterd/kndl-online-screensaver).
 
 ## Edit the watchlist
 
-Change `config.json` (CoinGecko ids for `crypto`, Yahoo symbols for `stocks`, `note` is the grey
-second line) and push. The next run picks it up.
+Change `config.json` (`scene`: `sky` or `pond`; CoinGecko ids for `crypto`, Yahoo symbols for
+`stocks`, `note` is the grey second line) and push. The next run picks it up.
 
 ## Run locally
 

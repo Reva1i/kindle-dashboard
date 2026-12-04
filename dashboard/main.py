@@ -58,7 +58,7 @@ def main() -> None:
     if is_empty(snap):
         raise SystemExit("every source failed; keeping the previously published image")
     args.out.mkdir(parents=True, exist_ok=True)
-    render(snap).save(args.out / "dashboard.png", "PNG", optimize=True)
+    render(snap, scene=config.scene).save(args.out / "dashboard.png", "PNG", optimize=True)
     (args.out / "index.html").write_text(INDEX_HTML, encoding="utf-8")
     log.info("rendered %s", args.out / "dashboard.png")
 
