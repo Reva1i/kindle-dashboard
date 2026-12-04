@@ -1,4 +1,4 @@
-"""Compose the 758×1024 dashboard page: date + weather, two quote tables, hourly forecast."""
+"""Compose the 758×1024 dashboard page: starry banner with date + weather, two quote tables, hourly forecast."""
 
 from __future__ import annotations
 
@@ -6,13 +6,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 from dashboard.draw import (
     BLACK, BOLD, DARK, LIGHT, MID, PALE, WHITE, change_pill, fit_text, font, format_price, quantize, sparkline,
 )
 from dashboard.icons import weather_icon
 from dashboard.markets import Quote
+from dashboard.stars import frame_index, sky_image
 from dashboard.weather import Hour, Weather, condition
 
 WIDTH, HEIGHT = 758, 1024
@@ -20,24 +21,25 @@ MARGIN = 36
 RIGHT = WIDTH - MARGIN
 WEEKDAYS = ("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
 
-HEADER_DATE_BASE = 98
-HEADER_SUB_BASE = 140
-HEADER_RULE_Y = 176
-NOW_ICON = 78
-NOW_ICON_TOP = 28
-NOW_ICON_GAP = 10
+BANNER_H = 260
+BANNER_DATE_BASE = 196
+BANNER_SUB_BASE = 236
+HALO = 4  # black outline that clears stars from behind text
+NOW_ICON = 72
+NOW_ICON_TOP = 136
+NOW_ICON_GAP = 8
 
-SECTION_TITLE_BASE = 40
-SECTION_HEAD_H = 52
-SECTION_GAP = 14
-ROW_H = 58
-LABEL_BASE = 27
-NOTE_BASE = 49
+SECTION_TITLE_BASE = 34
+SECTION_HEAD_H = 44
+SECTION_GAP = 6
+ROW_H = 54
+LABEL_BASE = 26
+NOTE_BASE = 47
 NOTE_MAX_W = 220
-PRICE_BASE = 39
+PRICE_BASE = 37
 PRICE_RIGHT = 396
-PILL_X, PILL_SIZE = 414, (136, 34)
-SPARK_X, SPARK_SIZE = 574, (148, 40)
+PILL_X, PILL_SIZE = 414, (136, 32)
+SPARK_X, SPARK_SIZE = 574, (148, 38)
 
 HOURLY_TIME_BASE = 36
 HOURLY_ICON = 38
@@ -58,29 +60,32 @@ def _rule(d: ImageDraw.ImageDraw, y: int, fill: int = BLACK, width: int = 2) -> 
     d.line([(MARGIN, y), (RIGHT, y)], fill=fill, width=width)
 
 
+def _say(d: ImageDraw.ImageDraw, xy: tuple[float, float], text: str, size: int, fill: int,
+         anchor: str, weight: int = 400) -> None:
+    d.text(xy, text, font=font(size, weight), fill=fill, anchor=anchor, stroke_width=HALO, stroke_fill=BLACK)
+
+
 def _now_weather(img: Image.Image, d: ImageDraw.ImageDraw, w: Weather) -> None:
     label, kind = condition(w.code)
     temp = f"{round(w.temp)}°"
-    temp_font = font(64, BOLD)
-    d.text((RIGHT, HEADER_DATE_BASE), temp, font=temp_font, fill=BLACK, anchor="rs")
-    icon_x = int(RIGHT - temp_font.getlength(temp) - NOW_ICON_GAP - NOW_ICON)
-    img.paste(weather_icon(kind, w.is_day, NOW_ICON), (icon_x, NOW_ICON_TOP))
+    _say(d, (RIGHT, BANNER_DATE_BASE), temp, 60, WHITE, "rs", BOLD)
+    icon_x = int(RIGHT - font(60, BOLD).getlength(temp) - NOW_ICON_GAP - NOW_ICON)
+    img.paste(ImageOps.invert(weather_icon(kind, w.is_day, NOW_ICON)), (icon_x, NOW_ICON_TOP))
     line = f"{w.place} {label}　{round(w.low)}–{round(w.high)}°　降雨 {w.rain_pct}%"
-    d.text((RIGHT, HEADER_SUB_BASE), line, font=font(22), fill=DARK, anchor="rs")
+    _say(d, (RIGHT, BANNER_SUB_BASE), line, 21, LIGHT, "rs")
 
 
-def _header(img: Image.Image, d: ImageDraw.ImageDraw, snap: Snapshot) -> int:
+def _banner(img: Image.Image, d: ImageDraw.ImageDraw, snap: Snapshot, frame: int | None) -> int:
     t = snap.generated_at
+    img.paste(sky_image(WIDTH, BANNER_H, frame_index(t) if frame is None else frame), (0, 0))
     date = f"{t.month}月{t.day}日"
-    date_font = font(64, BOLD)
-    d.text((MARGIN, HEADER_DATE_BASE), date, font=date_font, fill=BLACK, anchor="ls")
-    d.text((MARGIN + date_font.getlength(date) + 12, HEADER_DATE_BASE), WEEKDAYS[t.weekday()],
-           font=font(28), fill=DARK, anchor="ls")
-    d.text((MARGIN, HEADER_SUB_BASE), f"{t:%H:%M} 更新", font=font(22), fill=MID, anchor="ls")
+    _say(d, (MARGIN, BANNER_DATE_BASE), date, 60, WHITE, "ls", BOLD)
+    _say(d, (MARGIN + font(60, BOLD).getlength(date) + 12, BANNER_DATE_BASE), WEEKDAYS[t.weekday()],
+         26, LIGHT, "ls")
+    _say(d, (MARGIN, BANNER_SUB_BASE), f"{t:%H:%M} 更新", 21, LIGHT, "ls")
     if snap.weather:
         _now_weather(img, d, snap.weather)
-    _rule(d, HEADER_RULE_Y, width=3)
-    return HEADER_RULE_Y
+    return BANNER_H
 
 
 def _row(img: Image.Image, d: ImageDraw.ImageDraw, top: int, q: Quote) -> None:
@@ -134,10 +139,11 @@ def _hour_slot(img: Image.Image, d: ImageDraw.ImageDraw, cx: int, top: int, h: H
            fill=DARK if h.rain_pct >= 30 else MID, anchor="ms")
 
 
-def render(snap: Snapshot) -> Image.Image:
+def render(snap: Snapshot, frame: int | None = None) -> Image.Image:
+    """frame overrides the sky frame (previews); by default it follows the clock."""
     img = Image.new("L", (WIDTH, HEIGHT), WHITE)
     d = ImageDraw.Draw(img)
-    y = _header(img, d, snap)
+    y = _banner(img, d, snap, frame)
     y = _section(img, d, y, "加密貨幣", ("24 小時", "7 天"), snap.crypto)
     y = _section(img, d, y, "股市", ("日漲跌", "1 個月"), snap.stocks)
     _hourly(img, d, y, snap.weather)
