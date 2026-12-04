@@ -28,3 +28,8 @@ def test_preview_gif_has_the_whole_loop(tmp_path):
     path = tmp_path / "sky.gif"
     save_preview_gif(path, 120, 60)
     assert Image.open(path).n_frames == LOOP_FRAMES
+
+
+def test_bigger_skies_get_proportionally_more_stars_and_tiny_ones_do_not_crash():
+    assert len(make_sky(253, 174)) > 1.8 * len(make_sky(253, 87))
+    assert sky_image(10, 10, 0).size == (10, 10)

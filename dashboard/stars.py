@@ -23,7 +23,8 @@ LOOP_FRAMES = 48
 FRAME_MINUTES = 30  # one frame per Kindle update → the loop takes a day
 SEED = 7
 PERIODS = (4, 6, 8, 12, 16, 24)  # all divide LOOP_FRAMES, so the loop is seamless
-STAR_COUNTS = {"dot": 110, "plus": 16, "diamond": 9, "sparkle": 7}
+STAR_COUNTS = {"dot": 110, "plus": 16, "diamond": 9, "sparkle": 7}  # per BASE_AREA of sky
+BASE_AREA = 253 * 87  # the 758×260 banner, in art pixels
 RADIUS = {"dot": 0, "plus": 1, "diamond": 2, "sparkle": 7}
 SHOOTING_EVERY = 12
 SHOOTING_LENGTH = 16
@@ -48,9 +49,12 @@ def frame_index(t: datetime) -> int:
 def make_sky(cols: int, rows: int, seed: int = SEED) -> tuple[Star, ...]:
     rng = random.Random(seed)
     stars = []
+    density = cols * rows / BASE_AREA
     for kind, count in STAR_COUNTS.items():
         r = RADIUS[kind]
-        for _ in range(count):
+        if cols <= 2 * r or rows <= 2 * r:
+            continue
+        for _ in range(round(count * density)):
             stars.append(Star(rng.randrange(r, cols - r), rng.randrange(r, rows - r), kind,
                               rng.choice(PERIODS), rng.randrange(LOOP_FRAMES)))
     return tuple(stars)
