@@ -1,0 +1,18 @@
+{
+  "timezone": "Asia/Taipei",
+  "weather": {"place": "台中", "latitude": 24.1477, "longitude": 120.6736},
+  "crypto": [
+    {"id": "bitcoin", "label": "BTC", "note": "Bitcoin"},
+    {"id": "ethereum", "label": "ETH", "note": "Ethereum"},
+    {"id": "zcash", "label": "ZEC", "note": "Zcash"},
+    {"id": "hyperliquid", "label": "HYPE", "note": "Hyperliquid"},
+    {"id": "pax-gold", "label": "PAXG", "note": "黃金代幣"}
+  ],
+  "stocks": [
+    {"symbol": "0050.TW", "label": "0050", "note": "台股 元大台灣50"},
+    {"symbol": "^GSPC", "label": "S&P 500", "note": "美股 指數"},
+    {"symbol": "SPCX", "label": "SPCX", "note": "美股 SpaceX"},
+    {"symbol": "ANT", "label": "ANT", "note": "美股 Anthropic"},
+    {"symbol": "XLF", "label": "XLF", "note": "美股 金融類股 ETF"}
+  ]
+}

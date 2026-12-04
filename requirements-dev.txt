@@ -1,0 +1,3 @@
+pytest==9.2.0
+pytest-cov
+fonttools==4.69.1
