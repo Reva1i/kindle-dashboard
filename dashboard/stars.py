@@ -108,14 +108,32 @@ def _shooting_star(cols: int, rows: int, frame: int) -> list[tuple[int, int, int
     return [(x, y, WHITE if i < 3 else LIGHT if i < 8 else MID) for i, (x, y) in enumerate(tail)]
 
 
+def _within(star: Star, box: tuple[int, int, int, int] | None) -> bool:
+    if box is None:
+        return False
+    r = RADIUS[star.kind]
+    return box[0] - r <= star.x <= box[2] + r and box[1] - r <= star.y <= box[3] + r
+
+
+def paint_stars(art: Image.Image, frame: int, keep: float = 1.0, rows: int | None = None,
+                avoid: tuple[int, int, int, int] | None = None) -> None:
+    """Plot the star field onto an art-pixel canvas (lighten only). keep < 1 hides stars behind
+    cloud; rows limits the field to the top of the canvas; no star lands inside the avoid box."""
+    cols, height = art.size
+    field = rows or height
+    hide = random.Random(SEED + 1)
+    stars = [s for s in make_sky(cols, field) if hide.random() < keep and not _within(s, avoid)]
+    pixels = [(s.x + dx, s.y + dy, g) for s in stars
+              for dx, dy, g in SPRITES[s.kind](brightness(s, frame % LOOP_FRAMES))]
+    for x, y, gray in pixels + _shooting_star(cols, field, frame % LOOP_FRAMES):
+        if 0 <= x < cols and 0 <= y < field:
+            art.putpixel((x, y), max(gray, art.getpixel((x, y))))
+
+
 def sky_image(width: int, height: int, frame: int) -> Image.Image:
     cols, rows = -(-width // ART_PIXEL), -(-height // ART_PIXEL)
     art = Image.new("L", (cols, rows), BLACK)
-    pixels = [(s.x + dx, s.y + dy, g) for s in make_sky(cols, rows)
-              for dx, dy, g in SPRITES[s.kind](brightness(s, frame % LOOP_FRAMES))]
-    for x, y, gray in pixels + _shooting_star(cols, rows, frame % LOOP_FRAMES):
-        if 0 <= x < cols and 0 <= y < rows:
-            art.putpixel((x, y), max(gray, art.getpixel((x, y))))
+    paint_stars(art, frame)
     return art.resize((cols * ART_PIXEL, rows * ART_PIXEL), Image.Resampling.NEAREST).crop((0, 0, width, height))
 
 

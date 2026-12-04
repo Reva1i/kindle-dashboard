@@ -48,6 +48,10 @@ class Weather:
     high: float
     rain_pct: int
     hours: tuple[Hour, ...]
+    cloud_cover: int = 0  # %
+    precipitation: float = 0.0  # mm in the last hour
+    sunrise: datetime | None = None
+    sunset: datetime | None = None
 
 
 def condition(code: int) -> tuple[str, str]:
@@ -68,6 +72,10 @@ def upcoming_hours(hourly: Mapping[str, list], now: datetime) -> tuple[Hour, ...
     return tuple(future[::HOUR_STEP][:HOUR_SLOTS])
 
 
+def _local(stamp: str | None, now: datetime) -> datetime | None:
+    return datetime.fromisoformat(stamp).replace(tzinfo=now.tzinfo) if stamp else None
+
+
 def parse_weather(payload: Mapping, place: str, now: datetime) -> Weather:
     current, daily = payload["current"], payload["daily"]
     return Weather(
@@ -80,14 +88,18 @@ def parse_weather(payload: Mapping, place: str, now: datetime) -> Weather:
         high=float(daily["temperature_2m_max"][0]),
         rain_pct=int(daily["precipitation_probability_max"][0] or 0),
         hours=upcoming_hours(payload["hourly"], now),
+        cloud_cover=int(current.get("cloud_cover") or 0),
+        precipitation=float(current.get("precipitation") or 0.0),
+        sunrise=_local((daily.get("sunrise") or [None])[0], now),
+        sunset=_local((daily.get("sunset") or [None])[0], now),
     )
 
 
 def fetch_weather(place: Place, tz: ZoneInfo, now: datetime) -> Weather:
     payload = get_json(OPEN_METEO_URL, {
         "latitude": str(place.latitude), "longitude": str(place.longitude), "timezone": tz.key,
-        "current": "temperature_2m,apparent_temperature,weather_code,is_day",
-        "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+        "current": "temperature_2m,apparent_temperature,weather_code,is_day,cloud_cover,precipitation",
+        "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset",
         "hourly": "temperature_2m,precipitation_probability,weather_code,is_day",
         "forecast_days": "2",
     })

@@ -1,9 +1,8 @@
-import pandas as pd
 import pytest
 
 from dashboard import markets
 from dashboard.config import Asset
-from dashboard.markets import closes_for, crypto_quotes, fetch_stocks, quote_from_closes
+from dashboard.markets import crypto_quotes, fetch_stocks
 
 BTC = Asset("bitcoin", "BTC", "Bitcoin")
 GONE = Asset("nope", "NOPE", "")
@@ -17,33 +16,27 @@ def test_crypto_quotes_follow_config_order_and_fill_missing_coins():
     assert nope.price is None and nope.history == () and nope.label == "NOPE"
 
 
-def test_quote_from_closes_computes_day_change():
-    q = quote_from_closes(BTC, [100.0, 110.0])
-    assert q.price == 110.0 and q.change_pct == pytest.approx(10.0)
-    assert quote_from_closes(BTC, [5.0]).change_pct is None
-    assert quote_from_closes(BTC, []).price is None
-
-
-def test_closes_for_reads_one_symbol_and_drops_gaps():
-    cols = pd.MultiIndex.from_product([["0050.TW", "XLF"], ["Close"]])
-    frame = pd.DataFrame([[1.0, None], [2.0, 3.0]], columns=cols)
-    assert closes_for(frame, "0050.TW") == [1.0, 2.0]
-    assert closes_for(frame, "XLF") == [3.0]
-    assert closes_for(frame, "SPCX") == []
-
-
-def test_fetch_stocks_retries_only_symbols_yahoo_dropped(monkeypatch):
+def test_stocks_use_yahoo_previous_close_and_retry_only_missing(monkeypatch):
     calls = []
 
-    def fake_download(symbols):
-        calls.append(list(symbols))
-        return {s: ([] if s == "XLF" and len(calls) == 1 else [1.0, 2.0]) for s in symbols}
+    def fake(symbol):
+        calls.append(symbol)
+        if symbol == "XLF" and calls.count("XLF") == 1:
+            raise ConnectionError("blip")
+        return (96.4, 99.2)
 
-    monkeypatch.setattr(markets, "_download_closes", fake_download)
+    monkeypatch.setattr(markets, "_last_and_previous", fake)
     monkeypatch.setattr(markets.time, "sleep", lambda _: None)
-    quotes = fetch_stocks([Asset("ANT", "ANT", ""), Asset("XLF", "XLF", "")])
-    assert calls == [["ANT", "XLF"], ["XLF"]]
-    assert all(q.price == 2.0 for q in quotes)
+    q50, xlf = fetch_stocks([Asset("0050.TW", "0050", ""), Asset("XLF", "XLF", "")])
+    assert calls == ["0050.TW", "XLF", "XLF"]
+    assert q50.price == 96.4 and round(q50.change_pct, 2) == -2.82 and xlf.price == 96.4
+
+
+def test_symbol_that_never_answers_becomes_a_placeholder(monkeypatch):
+    monkeypatch.setattr(markets, "_last_and_previous", lambda s: None)
+    monkeypatch.setattr(markets.time, "sleep", lambda _: None)
+    [q] = fetch_stocks([Asset("NOPE", "NOPE", "")])
+    assert q.price is None and q.label == "NOPE"
 
 
 def test_get_json_retries_rate_limits(monkeypatch):

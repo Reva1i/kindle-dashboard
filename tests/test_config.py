@@ -9,7 +9,7 @@ def test_bundled_config_loads():
     cfg = load_config()
     assert cfg.timezone.key == "Asia/Taipei"
     assert cfg.place.name == "台中"
-    assert [a.key for a in cfg.stocks][:2] == ["0050.TW", "^GSPC"]
+    assert [a.key for a in cfg.stocks] == ["0050.TW"]
 
 
 def test_entry_without_label_is_rejected(tmp_path):

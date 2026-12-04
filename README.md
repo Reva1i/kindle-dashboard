@@ -1,7 +1,8 @@
 # Kindle dashboard
 
-A 758×1024, 16-level grayscale PNG for a jailbroken Kindle Paperwhite 2 lockscreen:
-date, weather (Open-Meteo), crypto (CoinGecko) and stocks (Yahoo via yfinance).
+A 758×1024, 16-level grayscale pixel-art lockscreen for a jailbroken Kindle Paperwhite 2:
+Taichung's sky right now (time of day, sun/moon position and moon phase, clouds, rain, fog from
+Open-Meteo), a pixel skyline, the date in a pixel font, the next hours, and one line for 0050.
 
 GitHub Actions renders it every 15 minutes and publishes `dashboard.png` on GitHub Pages;
 the Kindle pulls it with [kndl-online-screensaver](https://github.com/zpetterd/kndl-online-screensaver).
@@ -20,4 +21,4 @@ second line) and push. The next run picks it up.
 If a source is down its rows show "—"; if every source is down the run fails and the
 previously published image stays up.
 
-Font: Noto Sans TC, SIL Open Font License (`fonts/OFL.txt`).
+Fonts: Cubic 11 pixel font (`fonts/Cubic_11-LICENSE.txt`); Noto Sans TC, SIL OFL (`fonts/OFL.txt`).

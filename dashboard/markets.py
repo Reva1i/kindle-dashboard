@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -11,12 +12,12 @@ import requests
 from dashboard.config import Asset
 
 COINGECKO_URL = "https://api.coingecko.com/api/v3/coins/markets"
-STOCK_PERIOD = "1mo"
 HTTP_TIMEOUT = 20
 RETRIES = 3
 BACKOFF_SECONDS = 5
 RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 USER_AGENT = "kindle-dashboard/1.0"
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -71,42 +72,37 @@ def fetch_crypto(assets: Sequence[Asset]) -> tuple[Quote, ...]:
     return crypto_quotes(rows, assets)
 
 
-def quote_from_closes(asset: Asset, closes: Sequence[float]) -> Quote:
-    if not closes:
-        return placeholder(asset)
-    last = closes[-1]
-    change = (last / closes[-2] - 1) * 100 if len(closes) > 1 and closes[-2] else None
-    return Quote(asset.label, asset.note, last, change, tuple(closes))
-
-
-def closes_for(frame, symbol: str) -> list[float]:
-    """Daily closes for one symbol out of a yfinance multi-ticker frame (gaps dropped)."""
-    try:
-        series = frame[symbol]["Close"].dropna()
-    except KeyError:
-        return []
-    return [float(v) for v in series]
-
-
-def _download_closes(symbols: Sequence[str]) -> dict[str, list[float]]:
+def _last_and_previous(symbol: str) -> tuple[float, float] | None:
+    """Yahoo's own last price and previous close (daily bars sometimes miss a day)."""
     import yfinance as yf  # heavy import, only needed here
 
-    frame = yf.download(
-        list(symbols), period=STOCK_PERIOD, interval="1d", group_by="ticker",
-        auto_adjust=False, progress=False, threads=False,
-    )
-    return {s: closes_for(frame, s) for s in symbols}
+    info = yf.Ticker(symbol).fast_info
+    last, previous = info["lastPrice"], info["previousClose"]
+    return (float(last), float(previous)) if last and previous else None
+
+
+def _try(symbol: str) -> tuple[float, float] | None:
+    try:
+        return _last_and_previous(symbol)
+    except Exception as exc:  # retried below; a symbol still missing shows "—"
+        log.warning("quote for %s failed: %s", symbol, exc)
+        return None
 
 
 def fetch_stocks(assets: Sequence[Asset]) -> tuple[Quote, ...]:
-    """Yahoo drops a symbol now and then; retry only the missing ones after a pause."""
-    if not assets:
-        return ()
-    closes = _download_closes([a.key for a in assets])
-    for attempt in range(1, RETRIES):
-        missing = [s for s, c in closes.items() if not c]
-        if not missing:
+    found: dict[str, tuple[float, float]] = {}
+    for attempt in range(1, RETRIES + 1):
+        for asset in assets:
+            if asset.key not in found and (result := _try(asset.key)):
+                found[asset.key] = result
+        if len(found) == len(assets) or attempt == RETRIES:
             break
         time.sleep(BACKOFF_SECONDS * attempt)
-        closes = {**closes, **_download_closes(missing)}
-    return tuple(quote_from_closes(a, closes.get(a.key, [])) for a in assets)
+    quotes = []
+    for asset in assets:
+        if asset.key not in found:
+            quotes.append(placeholder(asset))
+            continue
+        last, previous = found[asset.key]
+        quotes.append(Quote(asset.label, asset.note, last, (last / previous - 1) * 100, ()))
+    return tuple(quotes)
